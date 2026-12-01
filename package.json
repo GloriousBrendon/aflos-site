@@ -1,17 +1,23 @@
 {
   "name": "aflos-site",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Aflos website: static site, release downloads and the business quote mailer",
+  "description": "Aflos website on Cloudflare Workers: static site, release downloads and the business quote mailer",
   "license": "AGPL-3.0-or-later",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
-    "start": "node server.js"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "test": "node --test"
   },
-  "dependencies": {
-    "nodemailer": "^10.6.2"
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

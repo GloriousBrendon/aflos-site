@@ -1,0 +1,40 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "aflos-site",
+	"main": "src/index.js",
+	"compatibility_date": "2026-11-29",
+
+	// public/ is served as static files. The Worker only runs first for these paths.
+	// Security headers for static files live in public/_headers.
+	"assets": {
+		"directory": "./public/",
+		"binding": "ASSETS",
+		"run_worker_first": ["/api/*", "/download/*", "/healthz"]
+	},
+
+	// aflos.chat and www.aflos.chat. www is sent to the bare domain by a
+	// Single Redirect rule on the zone (see DEPLOY.md). The zone must be active first.
+	"routes": [
+		{ "pattern": "aflos.chat", "custom_domain": true },
+		{ "pattern": "www.aflos.chat", "custom_domain": true }
+	],
+	"workers_dev": false,
+
+	// Quote rate limit: one SQLite-backed Durable Object per visitor IP (free plan).
+	"durable_objects": {
+		"bindings": [{ "name": "QUOTE_LIMITER", "class_name": "QuoteLimiter" }]
+	},
+	"exports": {
+		"QuoteLimiter": { "type": "durable-object", "storage": "sqlite" }
+	},
+
+	"vars": {
+		"QUOTE_TO": "quotes@aflos.chat",
+		"MAIL_FROM": "Aflos <noreply@aflos.chat>",
+		"SEND_CONFIRMATION": "true",
+		"GITHUB_REPO": "GloriousBrendon/Aflos",
+		"INCLUDE_PRERELEASES": "true"
+	}
+	// Secrets, set with `wrangler secret put`: BREVO_API_KEY (required for the
+	// quote form), GITHUB_TOKEN (optional).
+}

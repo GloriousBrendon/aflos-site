@@ -1,26 +1,41 @@
 # Aflos website
 
-The site for Aflos: what it is, Personal vs Business, downloads, and a business quote form that emails you.
+The site for Aflos: what it is, Personal vs Business, downloads, and a business quote form that emails you. It runs on Cloudflare Workers (free plan) at https://aflos.chat.
 
 ```
-public/        the site (one HTML page, fonts and brand images from design/brand/aflos)
-server.js      serves public/, the download links and the quote mailer (Node 20+, only needs nodemailer)
-Dockerfile     node:22-alpine image
-compose.yml    runs it on 127.0.0.1:8080 for your reverse proxy or Cloudflare Tunnel
-.env.example   settings: copy to .env
+public/          the site (one HTML page, fonts and brand images from design/brand/aflos), served as static assets
+public/_headers  security headers and cache times for the static files
+src/index.js     the Worker: /api/release, /download/*, /api/quote and /healthz
+wrangler.jsonc   Worker config: assets, custom domains, Durable Object, settings
+DEPLOY.md        how to run it locally, deploy, and read the logs
 ```
 
 ## Run it
 
 ```sh
-cp .env.example .env     # fill in SMTP and QUOTE_TO
-docker compose up -d --build
-curl localhost:8080/healthz   # "mail": true once the SMTP login check passed; "mailConfigured": true when SMTP settings exist
+npm install
+npx wrangler dev                              # http://localhost:8787
+curl localhost:8787/healthz                   # {"ok":true,"mailConfigured":true} once BREVO_API_KEY is set
+npm test                                      # unit tests for the form helpers (src/form.js)
 ```
 
-Without Docker: `npm install && node --env-file=.env server.js`.
+For the quote form locally, put `BREVO_API_KEY=...` in a `.dev.vars` file (git ignores it). Deploying and secrets are in [DEPLOY.md](DEPLOY.md).
 
-Point your reverse proxy (or a Cloudflare Tunnel) at `127.0.0.1:8080`. The server reads the visitor's IP from `CF-Connecting-IP` or `X-Forwarded-For` for rate limiting. Set `TRUST_PROXY=false` if nothing sits in front of it.
+Only `/api/*`, `/download/*` and `/healthz` run Worker code. Everything else is a static file, which costs no Worker requests.
+
+## Settings
+
+In `wrangler.jsonc` under `vars`:
+
+| Name | Value |
+|---|---|
+| `QUOTE_TO` | where quote requests go (`quotes@aflos.chat`) |
+| `MAIL_FROM` | who they're from (`Aflos <noreply@aflos.chat>`) |
+| `SEND_CONFIRMATION` | `true` sends the customer a "we got your request" email |
+| `GITHUB_REPO` | `GloriousBrendon/Aflos` |
+| `INCLUDE_PRERELEASES` | `true` while Aflos betas are published as pre-releases |
+
+Secrets, set with `npx wrangler secret put <NAME>`: `BREVO_API_KEY` (the quote form needs it) and, optionally, `GITHUB_TOKEN`.
 
 ## Downloads
 
@@ -33,29 +48,33 @@ Visitors download straight from the site. There's no GitHub page in between:
 | `/download/sums` | that release's `SHA256SUMS` |
 | `/api/release` | version, date and file sizes, used by the page |
 
-The server asks GitHub for the newest release every 10 minutes, so a new tag shows up on the site by itself, with no redeploy. Pre-releases count, because every Aflos beta is published as one; set `INCLUDE_PRERELEASES=false` once you ship stable releases. The files are still hosted on GitHub, so you pay no bandwidth for them. If GitHub can't be reached, the links fall back to the releases page.
+The Worker asks GitHub for the newest release and keeps the answer for 10 minutes in each Cloudflare location's cache, so a new tag shows up on the site by itself, with no redeploy. Pre-releases count, because every Aflos beta is published as one; set `INCLUDE_PRERELEASES` to `false` once you ship stable releases. The files are still hosted on GitHub, so you pay no bandwidth for them. If GitHub can't be reached, the links fall back to the releases page.
+
+GitHub allows 60 unauthenticated requests an hour per IP address, and Workers share outgoing addresses with other Workers. If `/api/release` starts failing, add a `GITHUB_TOKEN` (a fine-grained token with read-only access to public repositories is enough).
 
 The page also detects the visitor's OS, so the main button says "Download for Windows" or "Download for Linux". On Linux, the Linux row is listed first.
 
 ## Quote form
 
-`POST /api/quote` emails the request to `QUOTE_TO`, with Reply-To set to the customer, so you just hit reply. With `SEND_CONFIRMATION=true` the customer also gets a "we got your request" email.
+`POST /api/quote` emails the request to `QUOTE_TO` through Brevo's transactional email API, with Reply-To set to the customer, so you just hit reply. With `SEND_CONFIRMATION=true` the customer also gets a "we got your request" email.
+
+Both emails are plain text, so there's no HTML for a tracking pixel, and template syntax (`{{ }}`, `{% %}`) in anything the visitor typed is broken up with a space before it goes into an email.
 
 Spam protection, with no captcha and nothing third-party:
 - a hidden honeypot field
-- forms sent less than 3 seconds after the page loaded are dropped (the bot is told it worked)
-- 5 requests per IP per hour
+- forms sent less than 3 seconds after the page loaded, or without a valid load time, are dropped (the bot is told it worked)
+- 5 requests per IP per hour, counted in one Durable Object per IP, so the limit holds across all Cloudflare locations
 - 20 KB body limit, allow-listed dropdown and checkbox values, newlines stripped from header fields
 
-Any SMTP account works. For mail from your own domain, use your domain's mailbox or a transactional service (Brevo, Zoho, Mailgun or Amazon SES), and add SPF and DKIM for `MAIL_FROM`'s domain so quotes don't land in spam.
+Brevo needs `MAIL_FROM`'s domain authenticated (its code TXT and DKIM records, plus SPF and DMARC) so quotes don't land in spam. The records are in DEPLOY.md.
 
 ## Things to change
 
-- The reply time promised after sending ("usually within two working days") is in `public/index.html` and `server.js`.
+- The reply time promised after sending ("usually within two working days") is in `public/index.html` and `src/index.js`.
 - "Pilots planned for early 2027" in the Business section.
 
 ## Privacy
 
-The page loads nothing from third parties. Fonts and images are self-hosted, and there's no analytics. The only outside request is the page asking `api.github.com` for the release, and only when `/api/release` isn't there. The CSP in `server.js` enforces this.
+The page loads nothing from third parties. Fonts and images are self-hosted, and there's no analytics. The only outside request is the page asking `api.github.com` for the release, and only when `/api/release` isn't there. The CSP in `public/_headers` and `src/index.js` enforces this.
 
 Fonts: Michroma and IBM Plex Sans, SIL Open Font License (`public/fonts/OFL-*.txt`).

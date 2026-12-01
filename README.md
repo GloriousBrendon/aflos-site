@@ -16,6 +16,7 @@ DEPLOY.md        how to run it locally, deploy, and read the logs
 npm install
 npx wrangler dev                              # http://localhost:8787
 curl localhost:8787/healthz                   # {"ok":true,"mailConfigured":true} once BREVO_API_KEY is set
+npm test                                      # unit tests for the form helpers (src/form.js)
 ```
 
 For the quote form locally, put `BREVO_API_KEY=...` in a `.dev.vars` file (git ignores it). Deploying and secrets are in [DEPLOY.md](DEPLOY.md).
@@ -57,9 +58,11 @@ The page also detects the visitor's OS, so the main button says "Download for Wi
 
 `POST /api/quote` emails the request to `QUOTE_TO` through Brevo's transactional email API, with Reply-To set to the customer, so you just hit reply. With `SEND_CONFIRMATION=true` the customer also gets a "we got your request" email.
 
+Both emails are plain text, so there's no HTML for a tracking pixel, and template syntax (`{{ }}`, `{% %}`) in anything the visitor typed is broken up with a space before it goes into an email.
+
 Spam protection, with no captcha and nothing third-party:
 - a hidden honeypot field
-- forms sent less than 3 seconds after the page loaded are dropped (the bot is told it worked)
+- forms sent less than 3 seconds after the page loaded, or without a valid load time, are dropped (the bot is told it worked)
 - 5 requests per IP per hour, counted in one Durable Object per IP, so the limit holds across all Cloudflare locations
 - 20 KB body limit, allow-listed dropdown and checkbox values, newlines stripped from header fields
 

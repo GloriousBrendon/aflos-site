@@ -66,7 +66,7 @@ The aflos.chat zone must be **active** on Cloudflare before the custom domains c
 - In **Email Routing**, route `quotes@aflos.chat` to your own inbox and verify that inbox.
 - When you turn Email Routing on, Cloudflare adds its own SPF record. Edit that record into the combined one above; don't add a second.
 - In Brevo, add and authenticate aflos.chat under Senders & Domains, then add `noreply@aflos.chat` as a sender.
-- Turn off open and click tracking for transactional email in Brevo, if it's on. The confirmation email shouldn't carry a tracking pixel or rewritten links.
+- Both emails are sent as plain text with `contactPixelTrackingConsent: false`, so there's nowhere for an open pixel. If Brevo has open or click tracking switched on for transactional email, turn it off as well.
 - Once DKIM passes in a received email's headers, change DMARC to `p=quarantine`.
 
 ## Update

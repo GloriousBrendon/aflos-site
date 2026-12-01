@@ -2,6 +2,7 @@
 // Static files in public/ are served by Workers static assets; this code only
 // runs for /api/*, /download/* and /healthz (see run_worker_first in wrangler.jsonc).
 import { DurableObject } from 'cloudflare:workers';
+import { untemplate, tooFast } from './form.js';
 
 const HOUR = 60 * 60_000;
 
@@ -20,8 +21,6 @@ const json = (code, obj) => send(code, JSON.stringify(obj), { 'Content-Type': 'a
 const withSecurity = res => { const r = new Response(res.body, res); for (const [k, v] of Object.entries(SECURITY)) r.headers.set(k, v); return r; };
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
 const oneLine = (v, max) => clean(v, max).replace(/[\r\n]+/g, ' ');
-// Also escapes { and } so text from the form can't be read as Brevo template syntax.
-const esc = s => String(s).replace(/[&<>"'{}]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '{': '&#123;', '}': '&#125;' }[c]));
 
 async function readBody(request, limit = 20_000) {
   if (!request.body) return '';
@@ -73,7 +72,6 @@ export class QuoteLimiter extends DurableObject {
 
 // ---------- mail (Brevo transactional email API) ----------
 const address = s => { const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(s || ''); return m ? { name: m[1], email: m[2] } : { email: String(s).trim() }; };
-const textToHtml = t => `<p style="font:14px sans-serif;white-space:pre-wrap">${esc(t)}</p>`;
 
 async function sendMail(env, msg) {
   // BREVO_API_URL is only for local tests against a mock; production uses Brevo.
@@ -98,19 +96,22 @@ async function handleQuote(request, env) {
   let body;
   try { body = JSON.parse(await readBody(request)); } catch (e) { return json(e.code || 400, { ok: false, error: 'The form data could not be read.' }); }
 
-  // Bots: a filled honeypot or a form sent within 3 seconds of loading. Pretend it worked.
-  if (clean(body.website, 200) || Number(body.t) < 3000) { console.log(`[quote] dropped likely bot from ${ip}`); return json(200, { ok: true }); }
+  // Bots: a filled honeypot, or a form sent within 3 seconds of loading or without a valid
+  // load time (tooFast). Pretend it worked.
+  if (clean(body.website, 200) || tooFast(body.t)) { console.log(`[quote] dropped likely bot from ${ip}`); return json(200, { ok: true }); }
   if (await env.QUOTE_LIMITER.getByName(ip).hit()) return json(429, { ok: false, error: 'Too many requests from your network.' });
 
+  // Every free-text field has template syntax broken up before it goes near an email.
+  const field = (v, max) => oneLine(untemplate(v ?? ''), max);
   const q = {
-    name: oneLine(body.name, 120),
-    company: oneLine(body.company, 160),
-    email: oneLine(body.email, 200),
-    phone: oneLine(body.phone, 40),
+    name: field(body.name, 120),
+    company: field(body.company, 160),
+    email: field(body.email, 200),
+    phone: field(body.phone, 40),
     size: SIZES.includes(body.size) ? body.size : '',
     sites: SITES.includes(body.sites) ? body.sites : '',
     needs: Array.isArray(body.needs) ? body.needs.filter(n => NEEDS.includes(n)) : [],
-    message: clean(body.message, 4000),
+    message: clean(untemplate(body.message ?? ''), 4000),
   };
   if (!q.name || !q.company || !q.size) return json(400, { ok: false, error: 'Fill in your name, company and team size.' });
   if (!/^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/.test(q.email)) return json(400, { ok: false, error: 'Enter a valid email address.' });
@@ -121,24 +122,22 @@ async function handleQuote(request, env) {
     ['Team size', q.size], ['Offices or sites', q.sites || '—'], ['Interested in', q.needs.join(', ') || '—'],
   ];
   const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + `\n\nMessage:\n${q.message || '—'}\n\n-- \nSent from the Aflos website (${ip}) at ${new Date().toISOString()}`;
-  const html = `<table cellpadding="6" style="font:14px sans-serif;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>`
-    + `<p style="font:14px sans-serif;white-space:pre-wrap">${esc(q.message || '—')}</p>`;
 
   try {
     await sendMail(env, {
-      to: [{ email: env.QUOTE_TO }],
+      // Plain text only, so there's no HTML for an open-tracking pixel.
+      to: [{ email: env.QUOTE_TO, contactPixelTrackingConsent: false }],
       replyTo: { name: q.name, email: q.email },
       subject: `Aflos Business quote: ${q.company} (${q.size})`,
-      textContent: text, htmlContent: html,
+      textContent: text,
     });
     if (env.SEND_CONFIRMATION === 'true') {
       const confirm = `Hi ${q.name.split(' ')[0]},\n\nThanks for asking about Aflos Business for ${q.company}. We'll reply with a quote, usually within two working days.\n\nWhat you sent:\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${q.message ? 'Message:\n' + q.message + '\n\n' : ''}Aflos`;
       await sendMail(env, {
-        to: [{ name: q.name, email: q.email }],
+        to: [{ name: q.name, email: q.email, contactPixelTrackingConsent: false }],
         replyTo: { email: env.QUOTE_TO },
         subject: 'We got your Aflos Business quote request',
-        // Brevo requires htmlContent without a template, so the text is sent as HTML too.
-        textContent: confirm, htmlContent: textToHtml(confirm),
+        textContent: confirm,
       }).catch(e => console.error('[quote] confirmation failed:', e.message));
     }
     console.log(`[quote] sent for ${q.company} (${q.size}) from ${ip}`);

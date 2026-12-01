@@ -15,11 +15,11 @@ DEPLOY.md        how to run it locally, deploy, and read the logs
 ```sh
 npm install
 npx wrangler dev                              # http://localhost:8787
-curl localhost:8787/healthz                   # {"ok":true,"mailConfigured":true} once BREVO_API_KEY is set
+curl localhost:8787/healthz                   # {"ok":true,"mailConfigured":true} once QUOTE_TO is set
 npm test                                      # unit tests for the form helpers (src/form.js)
 ```
 
-For the quote form locally, put `BREVO_API_KEY=...` in a `.dev.vars` file (git ignores it). Deploying and secrets are in [DEPLOY.md](DEPLOY.md).
+For the quote form locally, put `QUOTE_TO=...` in a `.dev.vars` file (git ignores it). `wrangler dev` simulates the email binding: it logs each email and writes the text to `.wrangler/tmp/email/` instead of sending it. Deploying and secrets are in [DEPLOY.md](DEPLOY.md).
 
 Only `/api/*`, `/download/*` and `/healthz` run Worker code. Everything else is a static file, which costs no Worker requests.
 
@@ -29,13 +29,16 @@ In `wrangler.jsonc` under `vars`:
 
 | Name | Value |
 |---|---|
-| `QUOTE_TO` | where quote requests go (`quotes@aflos.chat`) |
 | `MAIL_FROM` | who they're from (`Aflos <noreply@aflos.chat>`) |
-| `SEND_CONFIRMATION` | `true` sends the customer a "we got your request" email |
 | `GITHUB_REPO` | `GloriousBrendon/Aflos` |
 | `INCLUDE_PRERELEASES` | `true` while Aflos betas are published as pre-releases |
 
-Secrets, set with `npx wrangler secret put <NAME>`: `BREVO_API_KEY` (the quote form needs it) and, optionally, `GITHUB_TOKEN`.
+Secrets, set with `npx wrangler secret put <NAME>`:
+
+- `QUOTE_TO`: where quote requests go. On the Workers Free plan this must be a verified Email Routing destination address. It's a secret rather than a var because this repo is public and the address is a personal inbox.
+- `GITHUB_TOKEN` (optional): read-only access to public repositories.
+
+The `EMAIL` binding (`send_email` in `wrangler.jsonc`) sends through Cloudflare Email Service and may only send from `noreply@aflos.chat`.
 
 ## Downloads
 
@@ -56,9 +59,9 @@ The page also detects the visitor's OS, so the main button says "Download for Wi
 
 ## Quote form
 
-`POST /api/quote` emails the request to `QUOTE_TO` through Brevo's transactional email API, with Reply-To set to the customer, so you just hit reply. With `SEND_CONFIRMATION=true` the customer also gets a "we got your request" email.
+`POST /api/quote` emails the request to `QUOTE_TO` through Cloudflare Email Service (the `EMAIL` binding), from `Aflos <noreply@aflos.chat>` with Reply-To set to the customer, so you just hit reply. The customer gets no email; the page tells them the request was sent.
 
-Both emails are plain text, so there's no HTML for a tracking pixel, and template syntax (`{{ }}`, `{% %}`) in anything the visitor typed is broken up with a space before it goes into an email.
+The email is plain text. The visitor's IP isn't in it. Template syntax (`{{ }}`, `{% %}`) in anything the visitor typed is broken up with a space first.
 
 Spam protection, with no captcha and nothing third-party:
 - a hidden honeypot field
@@ -66,7 +69,7 @@ Spam protection, with no captcha and nothing third-party:
 - 5 requests per IP per hour, counted in one Durable Object per IP, so the limit holds across all Cloudflare locations
 - 20 KB body limit, allow-listed dropdown and checkbox values, newlines stripped from header fields
 
-Brevo needs `MAIL_FROM`'s domain authenticated (its code TXT and DKIM records, plus SPF and DMARC) so quotes don't land in spam. The records are in DEPLOY.md.
+aflos.chat has to be onboarded as an Email Service sending domain. DEPLOY.md has the steps and records.
 
 ## Things to change
 

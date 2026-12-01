@@ -70,25 +70,16 @@ export class QuoteLimiter extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
-// ---------- mail (Brevo transactional email API) ----------
-const address = s => { const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(s || ''); return m ? { name: m[1], email: m[2] } : { email: String(s).trim() }; };
-
-async function sendMail(env, msg) {
-  // BREVO_API_URL is only for local tests against a mock; production uses Brevo.
-  const r = await fetch(env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ sender: address(env.MAIL_FROM), ...msg }),
-  });
-  if (!r.ok) throw new Error(`Brevo ${r.status}: ${(await r.text()).slice(0, 300)}`);
-}
+// ---------- mail (Cloudflare Email Service, send_email binding EMAIL) ----------
+// "Name <a@b>" -> { name, email }; a bare address stays a string (the binding wants both fields or a string).
+const address = s => { const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(s || ''); return m && m[1] ? { name: m[1], email: m[2] } : String(m ? m[2] : s).trim(); };
 
 // ---------- quote ----------
 const SIZES = ['Under 5', '5 to 15', '16 to 50', '51 to 200', 'Over 200'];
 const SITES = ['1', '2 to 5', 'More than 5', "We're fully remote"];
 const NEEDS = ['LAN mode for outages', 'Hosted seed and relay', 'Self-hosted seed and relay', 'On-site archive box', 'Commercial licence', 'Pilot programme'];
 
-const mailConfigured = env => !!(env.BREVO_API_KEY && env.MAIL_FROM && env.QUOTE_TO);
+const mailConfigured = env => !!(env.EMAIL && env.MAIL_FROM && env.QUOTE_TO);
 
 async function handleQuote(request, env) {
   if (!String(request.headers.get('content-type') || '').includes('application/json')) return json(415, { ok: false, error: 'Send the form as JSON.' });
@@ -121,29 +112,21 @@ async function handleQuote(request, env) {
     ['Name', q.name], ['Company', q.company], ['Email', q.email], ['Phone', q.phone || '—'],
     ['Team size', q.size], ['Offices or sites', q.sites || '—'], ['Interested in', q.needs.join(', ') || '—'],
   ];
-  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + `\n\nMessage:\n${q.message || '—'}\n\n-- \nSent from the Aflos website (${ip}) at ${new Date().toISOString()}`;
+  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + `\n\nMessage:\n${q.message || '—'}\n\n-- \nSent from the Aflos website at ${new Date().toISOString()}`;
 
   try {
-    await sendMail(env, {
-      // Plain text only, so there's no HTML for an open-tracking pixel.
-      to: [{ email: env.QUOTE_TO, contactPixelTrackingConsent: false }],
+    // Plain text only. On the Workers Free plan QUOTE_TO must be a verified destination address.
+    await env.EMAIL.send({
+      from: address(env.MAIL_FROM),
+      to: env.QUOTE_TO,
       replyTo: { name: q.name, email: q.email },
       subject: `Aflos Business quote: ${q.company} (${q.size})`,
-      textContent: text,
+      text,
     });
-    if (env.SEND_CONFIRMATION === 'true') {
-      const confirm = `Hi ${q.name.split(' ')[0]},\n\nThanks for asking about Aflos Business for ${q.company}. We'll reply with a quote, usually within two working days.\n\nWhat you sent:\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${q.message ? 'Message:\n' + q.message + '\n\n' : ''}Aflos`;
-      await sendMail(env, {
-        to: [{ name: q.name, email: q.email, contactPixelTrackingConsent: false }],
-        replyTo: { email: env.QUOTE_TO },
-        subject: 'We got your Aflos Business quote request',
-        textContent: confirm,
-      }).catch(e => console.error('[quote] confirmation failed:', e.message));
-    }
     console.log(`[quote] sent for ${q.company} (${q.size}) from ${ip}`);
     return json(200, { ok: true });
   } catch (e) {
-    console.error('[quote] send failed:', e.message);
+    console.error('[quote] send failed:', e.code || e.name, e.message);
     return json(502, { ok: false, error: 'The mail server didn’t accept the request.' });
   }
 }

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aflos: chat and calls for close friends</title>
+<meta name="description" content="Aflos is an end-to-end encrypted chat and voice app for Linux and Windows on its own peer-to-peer network. Free for personal use. Aflos Business for teams that need to keep talking when the internet goes down.">
+<meta name="theme-color" content="#0f1822">
+<meta property="og:title" content="Aflos: Encrypted. Decentralized. Yours.">
+<meta property="og:description" content="Chat, Spaces and voice calls that go straight between you and your friends. Free for personal use.">
+<meta property="og:image" content="img/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Michroma-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/*
+VOICE: plain, honest, a little dry. Written like the README, not a pitch.
+IDEA: an 80s product sheet for a piece of telecom kit; Aflos is the relay, the logo is a patch panel.
+PICTURE: a live patch panel: you, your friends, a relay and a stranger, cables drawn in once.
+COLOUR and TYPE: the app's own theme (night #0f1822, rose #d88f92, grey-blue #a8b0be); Michroma + IBM Plex Sans, both from the brand pack.
+LAYOUT: full-width bands, one column of reading width, a spec table for Personal vs Business, the form in one calm column.
+*/
+@font-face{font-family:Michroma;src:url(fonts/Michroma-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Plex;src:url(fonts/IBMPlexSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Plex;src:url(fonts/IBMPlexSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Plex;src:url(fonts/IBMPlexSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{color-scheme:dark;--night:#0f1822;--deep:#080c10;--panel:#1f252e;--rose:#d88f92;--rose-dk:#b5585d;--ink:#a8b0be;--bright:#e5e7ec;--line:#2c3440;--wide:Michroma,"Eurostile","Microgramma",sans-serif;--body:Plex,"IBM Plex Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.6 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--bright);text-underline-offset:3px;text-decoration-color:var(--rose)}
+a:hover{color:var(--rose)}
+:focus-visible{outline:2px solid var(--rose);outline-offset:3px;border-radius:2px}
+h1,h2,h3{font-family:var(--wide);font-weight:400;color:var(--bright);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.2vw,46px);letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:18px}
+h3{font-size:17px;line-height:1.35}
+p{margin:0 0 1em;max-width:66ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(56px,8vw,112px) 0}
+.deep{background:var(--deep)}
+.lead{font-size:19px;color:var(--bright)}
+.muted{color:#8790a0;font-size:15px}
+code,.cmd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
+
+/* header */
+header{position:sticky;top:0;z-index:5;background:rgba(15,24,34,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;min-height:68px;padding-block:8px}
+.brand{display:flex;align-items:center;margin-right:auto}
+.brand img{height:30px;width:auto;display:block}
+nav{display:flex;gap:4px 22px;flex-wrap:wrap;font-size:15px}
+nav a{color:var(--ink);text-decoration:none;padding:10px 0}
+nav a:hover{color:var(--bright)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:4px;font:500 16px var(--body);text-decoration:none;border:2px solid var(--rose);cursor:pointer;transition:background .15s,color .15s}
+.btn.solid{background:var(--rose);color:var(--deep)}
+.btn.solid:hover{background:#e6a7aa;color:var(--deep);border-color:#e6a7aa}
+.btn.line{background:none;color:var(--bright);border-color:#3a4452}
+.btn.line:hover{border-color:var(--rose);color:var(--bright)}
+.btn small{font-weight:400;opacity:.75;font-size:13px}
+.btn[aria-disabled=true]{opacity:.5;pointer-events:none}
+
+/* hero */
+.hero{padding:clamp(40px,5vw,72px) 0 0}
+.hero .lead{margin-top:22px;max-width:60ch}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 12px}
+.fig{position:relative;height:340px;margin-top:clamp(32px,4vw,52px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px;padding:18px 0 clamp(48px,6vw,80px)}
+.legend span{display:inline-flex;align-items:center;gap:10px}
+.legend i{display:inline-block;width:34px;height:0;border-top:6px solid var(--rose);border-radius:3px}
+.legend i.relay{border-top-color:var(--ink)}
+.legend i.mail{border-top:3px dashed #6b7585}
+@media (max-width:640px){.fig{height:320px}}
+
+/* features as a spec list */
+.spec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;margin-top:36px}
+.spec div{padding:22px 0;border-top:1px solid var(--line)}
+.spec h3{margin-bottom:8px}
+.spec p{margin:0;font-size:16px}
+@media (max-width:760px){.spec{grid-template-columns:minmax(0,1fr)}}
+
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,80px);align-items:start}
+@media (max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+.note{border-left:3px solid var(--rose);padding:4px 0 4px 18px;margin:24px 0;color:var(--bright)}
+
+/* comparison table */
+table{width:100%;border-collapse:collapse;font-size:16px;margin-top:28px}
+th,td{text-align:left;padding:14px 16px 14px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font:400 16px var(--wide);color:var(--bright);border-bottom:2px solid var(--ink);padding-bottom:16px}
+thead th:nth-child(3){color:var(--rose)}
+tbody th{font-weight:500;color:var(--bright);width:30%}
+td.no{color:#5d6676}
+.soon{display:inline-block;font-size:13px;color:var(--rose);white-space:nowrap}
+@media(max-width:600px){table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--line)}.stack th,.stack td{display:flow-root;border:0;padding:3px 0;width:auto}.stack td{padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:#8790a0;font-size:13px;padding-top:2px}}
+
+/* downloads */
+.dl{display:grid;gap:0;margin-top:30px;border-top:1px solid var(--line)}
+.dl-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center;padding:20px 0;border-bottom:1px solid var(--line)}
+.dl-row h3{font-size:18px}
+.dl-row p{margin:4px 0 0;font-size:15px}
+.cmdbox{display:flex;align-items:center;gap:0;background:var(--panel);border-radius:4px;border:1px solid var(--line);overflow:hidden}
+.cmdbox code{padding:12px 16px;color:var(--bright);white-space:nowrap;overflow-x:auto}
+.cmdbox button{min-height:46px;padding:0 16px;border:0;border-left:1px solid var(--line);background:none;color:var(--ink);font:500 14px var(--body);cursor:pointer}
+.cmdbox button:hover{color:var(--rose)}
+@media (max-width:640px){.dl-row{grid-template-columns:minmax(0,1fr)}}
+
+/* form */
+form{display:grid;gap:20px;max-width:640px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}}
+label,legend{display:block;font-size:15px;font-weight:500;color:var(--bright);margin-bottom:6px}
+label .opt{font-weight:400;color:#8790a0}
+input,select,textarea{width:100%;font:16px var(--body);color:var(--bright);background:var(--panel);border:1px solid #39424f;border-radius:4px;padding:12px 14px;min-height:48px}
+textarea{min-height:130px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--rose);outline-offset:0;border-color:transparent}
+fieldset{border:0;padding:0;margin:0}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px}
+@media (max-width:600px){.checks{grid-template-columns:minmax(0,1fr)}}
+.checks label{display:flex;gap:12px;align-items:center;font-weight:400;color:var(--ink);min-height:44px;margin:0;cursor:pointer}
+.checks input{width:20px;height:20px;min-height:0;accent-color:var(--rose);flex:none}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.status{min-height:24px;font-size:16px}
+.status.ok{color:#9fd3a8}.status.err{color:#f0a2a5}
+.sent{background:var(--panel);border-radius:6px;padding:28px;max-width:640px}
+.sent h3{margin-bottom:10px}
+
+/* faq */
+details{border-top:1px solid var(--line);max-width:820px}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:18px 0;color:var(--bright);font-weight:500;list-style:none;display:flex;justify-content:space-between;gap:20px}
+summary::after{content:"+";font:20px var(--wide);color:var(--rose)}
+details[open] summary::after{content:"−"}
+details p{padding-bottom:8px}
+
+footer{padding:40px 0 56px;border-top:1px solid var(--line);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;justify-content:space-between}
+footer img{height:26px;width:auto;opacity:.85}
+footer nav a{padding:6px 0}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Aflos home"><img src="img/logo.svg" alt="Aflos" width="158" height="30"></a>
+    <nav aria-label="Main">
+      <a href="#features">What's in it</a>
+      <a href="#business">Business</a>
+      <a href="#download">Download</a>
+      <a href="#quote">Get a quote</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <h1>Chat and calls for your close friends, with nobody's server in the middle.</h1>
+    <p class="lead">Aflos (Afrikaans for relay) is a desktop app for Linux and Windows. Messages, voice calls and files go straight between your devices and your friends' devices, end-to-end encrypted. No email address, no phone number, no ads and no telemetry.</p>
+    <div class="actions">
+      <a class="btn solid" id="hero-dl" href="#download">Download Aflos</a>
+      <a class="btn line" href="#quote">Aflos for business</a>
+    </div>
+    <p class="muted" id="hero-meta">Free for personal use. Open source under the AGPL. Currently in beta, for people 18 and over.</p>
+
+    <div class="fig" id="panel" role="img" aria-label="A patch panel. You are plugged straight into your friends and your own laptop. A stranger in a shared Space reaches you through a relay. A seed holds encrypted mail for friends who are offline."><svg id="panel-svg"></svg></div>
+    <div class="legend" aria-hidden="true">
+      <span><i></i>Friends: a direct connection</span>
+      <span><i class="relay"></i>Everyone else: through a relay, so they never see your IP</span>
+      <span><i class="mail"></i>Offline friends: encrypted mail held for about 30 days</span>
+    </div>
+  </div>
+</section>
+
+<section class="band deep" id="features">
+  <div class="wrap">
+    <h2>What's in it</h2>
+    <p class="lead">Everything you'd use Discord or WhatsApp for with your friends, on a network nobody owns.</p>
+    <div class="spec">
+      <div><h3>Direct messages and group chats</h3><p>Edits, deletes, reactions, replies, read marks and files. Group chats hold up to 10 people.</p></div>
+      <div><h3>Spaces</h3><p>Your own Discord-style server: up to 50 members and 100 channels, with categories, roles, admin-only channels, kicks and bans. The owner runs it, not us.</p></div>
+      <div><h3>Voice calls</h3><p>1:1 calls and voice channels for up to 10 people. Push to talk, echo cancellation and noise suppression built in. Pick your quality, up to 128 kb/s, and add your own VST3 or CLAP plugins.</p></div>
+      <div><h3>Friends by consent</h3><p>No friend requests. You're friends once you've both added each other's short code, or scanned a QR code in person. Adding someone shows them nothing.</p></div>
+      <div><h3>Profiles you can rice</h3><p>A MySpace-style profile with a banner, background, gallery, profile song and your own colours, plus a Top 8. Free for everyone, and only your friends see it.</p></div>
+      <div><h3>It follows your rice</h3><p>On Linux, Aflos takes its colours from your <code>colors.conf</code>, fonts from fontconfig, and gaps and rounding from <code>hyprland.conf</code>. Change them and it restyles within a second.</p></div>
+      <div><h3>Your identity lives on your device</h3><p>A username and password unlock a keystore on your machine. Link a second device with a one-time code, and keep a backup file in case your drive dies.</p></div>
+      <div><h3>Your other chats in the same window</h3><p>Aflos can also sign in to Matrix, Discord and WhatsApp. The Discord and WhatsApp clients are unofficial, so use them at your own risk.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap split">
+    <div>
+      <h2>Decentralised, and honest about it</h2>
+      <p>Aflos isn't fully serverless, and we won't pretend it is. Devices connect to each other directly over encrypted QUIC. When a direct path can't be made, traffic goes through a relay. Seed nodes help devices find each other and hold encrypted mail for friends who are offline.</p>
+    </div>
+    <div>
+      <p>None of those ever see what you say. A relay sees addresses and timing; a seed sees lookup IDs, timing and message sizes. Messages, files and Space events are encrypted per device with Olm (vodozemac), and every file gets its own key.</p>
+      <p>Don't want to rely on ours? Run your own seed. Want to hide your IP from friends too? Turn on <strong>Hide my IP</strong> and everything goes through a relay.</p>
+      <p class="muted">The engine underneath, Mesh-Node, is open source too. Neither has had an external security audit yet; one is planned before 1.0.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band deep" id="business">
+  <div class="wrap">
+    <h2>Aflos Business</h2>
+    <p class="lead">When load shedding, cable theft or a fibre outage takes the internet down, most office chat goes with it. Aflos Business keeps your team messaging and calling over the office network.</p>
+    <p>It's for teams of 5 to 50, with larger organisations on request. Personal stays free and open source. Business adds what a company needs: accounts it controls, offboarding, and its own infrastructure if it wants it. It leaves out the unofficial Discord and WhatsApp clients.</p>
+
+    <table class="stack">
+      <thead><tr><th scope="col"><span class="hp">Feature</span></th><th scope="col">Personal</th><th scope="col">Business</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Price</th><td>Free</td><td>Quoted for your team</td></tr>
+        <tr><th scope="row">For</th><td>You and your friends, 18+</td><td>Teams of 5 to 50, more on request</td></tr>
+        <tr><th scope="row">Chat, Spaces and voice</th><td>Yes</td><td>Yes</td></tr>
+        <tr><th scope="row">Keeps working when the internet is down</th><td class="no">No</td><td>LAN mode, over your office network <span class="soon">In development</span></td></tr>
+        <tr><th scope="row">Accounts and offboarding</th><td>Each person owns their own</td><td>Admins set up accounts, recover lost passwords and remove leavers from every Space at once <span class="soon">In development</span></td></tr>
+        <tr><th scope="row">Seed and relay</th><td>Ours, or run your own</td><td>Your own, one Docker command, or hosted by us</td></tr>
+        <tr><th scope="row">Audit archive</th><td class="no">No</td><td>Optional on-site box, bought or rented <span class="soon">In development</span></td></tr>
+        <tr><th scope="row">Matrix, Discord and WhatsApp</th><td>Yes</td><td class="no">Left out</td></tr>
+        <tr><th scope="row">Licence</th><td>GNU AGPL 3.0 or later</td><td>AGPL, or a commercial licence</td></tr>
+        <tr><th scope="row">Support</th><td>GitHub issues</td><td>Direct support agreement</td></tr>
+      </tbody>
+    </table>
+
+    <div class="split" style="margin-top:56px">
+      <div>
+        <h3>The archive box</h3>
+        <p style="margin-top:10px">Some companies have to keep a record for audits. The archive box is a small machine on your premises that keeps an encrypted copy of your organisation's messages. You hold the key, and two of your people must approve before it's opened. Aflos never holds it.</p>
+      </div>
+      <div>
+        <h3>Where it stands</h3>
+        <p style="margin-top:10px">Business features are being built now, with pilots planned for early 2027. If your team wants to be one of the first, ask for a quote and say so. We'll tell you exactly what works today and what doesn't.</p>
+        <a class="btn solid" href="#quote" style="margin-top:6px">Get a free quote</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="download">
+  <div class="wrap">
+    <h2>Download Aflos</h2>
+    <p class="lead" id="dl-version">Free for personal use. The latest beta is on GitHub.</p>
+    <div class="dl">
+      <div class="dl-row" data-os="windows">
+        <div><h3>Windows 10 and 11</h3><p>Run the installer. It isn't signed yet, so Windows shows "Windows protected your PC": click More info, then Run anyway.</p></div>
+        <a class="btn solid" id="dl-windows" href="https://github.com/GloriousBrendon/Aflos/releases">Download for Windows <small id="sz-windows"></small></a>
+      </div>
+      <div class="dl-row" data-os="linux">
+        <div><h3>Linux (x86-64)</h3><p>Unpack it and run <code>./install-linux.sh</code>. It installs into <code>~/.local/bin</code> with a menu entry, no root needed. Needs opus, ALSA and PipeWire, which desktop distros already have.</p></div>
+        <a class="btn solid" id="dl-linux" href="https://github.com/GloriousBrendon/Aflos/releases">Download for Linux <small id="sz-linux"></small></a>
+      </div>
+      <div class="dl-row">
+        <div><h3>Arch, CachyOS and other Arch-based distros</h3><p>Install from the AUR. On a Steam Deck, use the Linux download in Desktop Mode.</p></div>
+        <div class="cmdbox"><code class="cmd" id="aur">yay -S aflos-chat</code><button type="button" id="copy-aur">Copy</button></div>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:20px">Check your download against <a id="dl-sums" href="https://github.com/GloriousBrendon/Aflos/releases">SHA256SUMS</a>. All releases and the source code are on <a href="https://github.com/GloriousBrendon/Aflos">GitHub</a>. macOS is planned; there's no mobile app before 1.0.</p>
+  </div>
+</section>
+
+<section class="band deep" id="quote">
+  <div class="wrap split">
+    <div>
+      <h2>Get a quote for your team</h2>
+      <p>Pricing depends on how many people you have, how many offices, and whether you want us to host your seed and relay or supply an archive box. Tell us about your setup and we'll come back with a quote. It's free, with no obligation.</p>
+      <p class="muted">We only use your details to reply to you. Nothing is added to a mailing list.</p>
+    </div>
+    <div id="quote-area">
+      <form id="quote-form" novalidate>
+        <div class="row2">
+          <div><label for="q-name">Your name</label><input id="q-name" name="name" autocomplete="name" required maxlength="120"></div>
+          <div><label for="q-company">Company</label><input id="q-company" name="company" autocomplete="organization" required maxlength="160"></div>
+        </div>
+        <div class="row2">
+          <div><label for="q-email">Work email</label><input id="q-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+          <div><label for="q-phone">Phone <span class="opt">(optional)</span></label><input id="q-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></div>
+        </div>
+        <div class="row2">
+          <div><label for="q-size">Team size</label>
+            <select id="q-size" name="size" required>
+              <option value="">Choose one</option><option>Under 5</option><option>5 to 15</option><option>16 to 50</option><option>51 to 200</option><option>Over 200</option>
+            </select></div>
+          <div><label for="q-sites">Offices or sites</label>
+            <select id="q-sites" name="sites">
+              <option>1</option><option>2 to 5</option><option>More than 5</option><option>We're fully remote</option>
+            </select></div>
+        </div>
+        <fieldset>
+          <legend>What are you interested in? <span class="opt" style="font-weight:400;color:#8790a0">(tick any)</span></legend>
+          <div class="checks">
+            <label><input type="checkbox" name="needs" value="LAN mode for outages">Chat during internet outages</label>
+            <label><input type="checkbox" name="needs" value="Hosted seed and relay">A seed and relay hosted by you</label>
+            <label><input type="checkbox" name="needs" value="Self-hosted seed and relay">Running our own seed and relay</label>
+            <label><input type="checkbox" name="needs" value="On-site archive box">An on-site archive box</label>
+            <label><input type="checkbox" name="needs" value="Commercial licence">A commercial licence</label>
+            <label><input type="checkbox" name="needs" value="Pilot programme">Joining the pilot</label>
+          </div>
+        </fieldset>
+        <div><label for="q-msg">Tell us about your setup <span class="opt">(optional)</span></label><textarea id="q-msg" name="message" maxlength="4000" placeholder="What you use now, what goes wrong, anything we should know."></textarea></div>
+        <div class="hp" aria-hidden="true"><label for="q-web">Leave this empty</label><input id="q-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <div><button class="btn solid" type="submit" id="q-send">Request a quote</button></div>
+        <p class="status" id="q-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is it really free?</summary><p>Yes, for personal use. Aflos and its engine are free software under the GNU AGPL 3.0 or later. Profiles, voice quality and everything else are free too; nothing is held back for a paid tier. Businesses pay for Aflos Business, hosting and support.</p></details>
+    <details><summary>Where are my messages kept?</summary><p>On your devices and your friends' devices. Seeds hold encrypted mail for offline friends for about 30 days and can't read it. There's no account on a server and no copy we could hand over.</p></details>
+    <details><summary>Can strangers find me?</summary><p>No. There's no public directory and no search. Someone can only become your friend if you've both added each other's code. In a shared Space, people who aren't your friends reach you through a relay, so they never see your IP address.</p></details>
+    <details><summary>Why 18 and over?</summary><p>Nobody at Aflos moderates or reads chats, because nobody can. Space owners run their own Spaces. Agreeing that you're 18 or over is part of the terms of use.</p></details>
+    <details><summary>Is there a phone app or a Mac version?</summary><p>Not yet. Aflos runs on Linux (including the Steam Deck) and Windows. macOS is planned before 1.0; mobile comes after.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="img/logo.svg" alt="Aflos" width="137" height="26">
+    <nav aria-label="Footer">
+      <a href="https://github.com/GloriousBrendon/Aflos">Source code</a>
+      <a href="https://github.com/GloriousBrendon/Aflos/blob/main/TERMS.md">Terms of use</a>
+      <a href="https://github.com/GloriousBrendon/Aflos/blob/main/LICENSE">Licence (AGPL 3.0)</a>
+      <a href="https://github.com/GloriousBrendon/Aflos/issues">Report a problem</a>
+    </nav>
+    <p class="muted" style="margin:0;width:100%">Made in South Africa. Aflos is free software, provided as is, with no warranty. © 2026 GloriousBrendon.</p>
+  </div>
+</footer>
+
+<script>
+{
+const REPO = 'GloriousBrendon/Aflos';
+const RELEASES = 'https://github.com/' + REPO + '/releases';
+const $ = id => document.getElementById(id);
+
+/* ---------- table labels for phones ---------- */
+for (const t of document.querySelectorAll('table.stack')) {
+  const heads = [...t.tHead.rows[0].cells].map(c => c.textContent.trim());
+  for (const row of t.tBodies[0].rows) [...row.cells].forEach((c, i) => { if (c.tagName === 'TD') c.dataset.l = heads[i]; });
+}
+
+/* ---------- patch panel ---------- */
+const svg = $('panel-svg'), fig = $('panel');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let drawn = false;
+const layouts = {
+  narrow: {cols: 4, top: ['Friend', 'You', 'Laptop', 'Relay'], bottom: ['Friend', '', 'Stranger', 'Seed'],
+    cables: [[1,0,'f'],[1,2,'f'],[1,4,'f'],[1,3,'r'],[3,6,'r'],[1,7,'m']]},
+  mid: {cols: 6, top: ['Friend', 'You', 'Your laptop', '', 'Relay', ''], bottom: ['Friend', '', 'Seed', '', '', 'Stranger'],
+    cables: [[1,0,'f'],[1,2,'f'],[1,6,'f'],[1,4,'r'],[4,11,'r'],[1,8,'m']]},
+  wide: {cols: 8, top: ['Friend', 'You', 'Your laptop', '', '', 'Relay', '', ''], bottom: ['Friend', '', 'Friend', 'Seed', '', '', 'Stranger', 'Stranger'],
+    cables: [[1,0,'f'],[1,2,'f'],[1,8,'f'],[1,10,'f'],[1,5,'r'],[5,14,'r'],[5,15,'r'],[1,11,'m']]}
+};
+function draw() {
+  const W = fig.clientWidth, H = fig.clientHeight;
+  const L = W < 560 ? layouts.narrow : W < 900 ? layouts.mid : layouts.wide;
+  const padX = W < 560 ? 26 : 56, top = 34, bottom = H - 34;
+  const r = W < 560 ? 15 : 18, sw = W < 560 ? 6 : 8;
+  const step = (W - padX * 2) / L.cols;
+  const y1 = top + (bottom - top) * 0.33, y2 = top + (bottom - top) * 0.67;
+  const jacks = [];
+  L.top.forEach((t, i) => jacks.push({x: padX + step * (i + .5), y: y1, t, row: 0}));
+  L.bottom.forEach((t, i) => jacks.push({x: padX + step * (i + .5), y: y2, t, row: 1}));
+  const used = new Set(L.cables.flatMap(c => [c[0], c[1]]));
+  const fs = W < 560 ? 12 : 13;
+  let s = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#252c36"/><stop offset="1" stop-color="#1a2028"/></linearGradient></defs>`;
+  s += `<rect x="4" y="${top}" width="${W - 8}" height="${bottom - top}" rx="6" fill="url(#pg)" stroke="#2f3845"/>`;
+  s += `<line x1="10" y1="${top + 1.5}" x2="${W - 10}" y2="${top + 1.5}" stroke="#3a4452" stroke-width="1"/>`;
+  for (const sx of [16, W - 16]) for (const sy of [top + 22, bottom - 22]) {
+    s += `<circle cx="${sx}" cy="${sy}" r="5" fill="#11171e" stroke="#3a4452"/><line x1="${sx - 3}" y1="${sy - 3}" x2="${sx + 3}" y2="${sy + 3}" stroke="#55606f" stroke-width="1.4"/>`;
+  }
+  jacks.forEach((j, i) => {
+    const on = used.has(i);
+    s += on ? `<circle cx="${j.x}" cy="${j.y}" r="${r}" fill="#d88f92"/>`
+            : `<circle cx="${j.x}" cy="${j.y}" r="${r - sw / 2}" fill="none" stroke="#a8b0be" stroke-width="${sw}" opacity="${j.t ? 1 : .45}"/>`;
+    if (j.t) {
+      const ly = j.row === 0 ? top - 12 : bottom + 22;
+      const col = j.t === 'You' ? '#e5e7ec' : '#a8b0be';
+      s += `<text x="${j.x}" y="${ly}" text-anchor="middle" font-family="Plex, sans-serif" font-size="${fs}" font-weight="${j.t === 'You' ? 600 : 400}" fill="${col}">${j.t}</text>`;
+    }
+  });
+  L.cables.forEach(([a, b, k], n) => {
+    const A = jacks[a], B = jacks[b];
+    const low = Math.max(A.y, B.y);
+    const sag = Math.min(34 + Math.abs(B.x - A.x) * .16, (bottom - 16 - low) / .75);
+    const d = `M${A.x} ${A.y} C ${A.x + (B.x - A.x) * .25} ${low + sag}, ${B.x - (B.x - A.x) * .25} ${low + sag}, ${B.x} ${B.y}`;
+    const stroke = k === 'f' ? '#d88f92' : k === 'r' ? '#a8b0be' : '#6b7585';
+    const width = k === 'm' ? 3 : sw + 2;
+    const dash = k === 'm' ? ' stroke-dasharray="7 7"' : '';
+    s += `<path class="cab" data-n="${n}" d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"${dash} opacity="${k === 'r' ? .9 : 1}"/>`;
+  });
+  svg.innerHTML = s;
+  if (!drawn && !reduce) {
+    drawn = true;
+    svg.querySelectorAll('.cab').forEach(p => {
+      if (p.getAttribute('stroke-dasharray')) { p.style.opacity = 0; p.animate([{opacity: 0}, {opacity: 1}], {duration: 500, delay: 1300, fill: 'forwards'}); return; }
+      const len = p.getTotalLength();
+      p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+      p.animate([{strokeDashoffset: len}, {strokeDashoffset: 0}], {duration: 900, delay: 150 + p.dataset.n * 140, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards'});
+    });
+  }
+  drawn = true;
+}
+const panelObserver = new ResizeObserver(draw);
+panelObserver.observe(fig);
+
+/* ---------- downloads ---------- */
+const ua = navigator.userAgent || '';
+const os = /Windows/i.test(ua) ? 'windows' : /Mac OS X|Macintosh/i.test(ua) ? 'mac' : /Linux|X11|CrOS/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'other';
+const mb = n => n ? (n / 1048576).toFixed(0) + ' MB' : '';
+
+function pick(rel) {
+  const find = re => (rel.assets || []).find(a => re.test(a.name));
+  return {
+    tag: rel.tag_name, date: rel.published_at, pre: rel.prerelease,
+    windows: find(/^Aflos-Setup-.*\.exe$/), linux: find(/^aflos-.*-linux-x86_64\.tar\.gz$/), sums: find(/^SHA256SUMS$/)
+  };
+}
+async function loadRelease() {
+  // 1. Our own server (caches GitHub, gives /download/* redirects).
+  try {
+    const r = await fetch('/api/release', {headers: {accept: 'application/json'}});
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) return {...await r.json(), local: true};
+  } catch (e) {}
+  // 2. Straight from GitHub's public API (includes pre-releases, which Aflos betas are).
+  const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=10');
+  if (!r.ok) throw new Error('GitHub ' + r.status);
+  const list = (await r.json()).filter(x => !x.draft);
+  const rel = list.find(x => (x.assets || []).some(a => /^Aflos-Setup/.test(a.name)));
+  if (!rel) throw new Error('no release');
+  const p = pick(rel);
+  const slim = a => a && {name: a.name, size: a.size, url: a.browser_download_url};
+  return {tag: p.tag, date: p.date, pre: p.pre, windows: slim(p.windows), linux: slim(p.linux), sums: slim(p.sums), local: false};
+}
+function showRelease(R) {
+  const when = R.date ? new Date(R.date).toLocaleDateString('en-ZA', {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+  const v = String(R.tag || '').replace(/^v/, '').replace(/[<>&"']/g, '');
+  $('dl-version').textContent = `Latest: Aflos ${v}${R.pre ? ' (beta)' : ''}${when ? ', released ' + when : ''}. Free for personal use.`;
+  $('hero-meta').textContent = `Free for personal use. Open source under the AGPL. Version ${v} is a beta, for people 18 and over.`;
+  for (const k of ['windows', 'linux']) {
+    const a = R[k]; if (!a) continue;
+    $('dl-' + k).href = R.local ? '/download/' + k : a.url;
+    $('sz-' + k).textContent = mb(a.size);
+  }
+  if (R.sums) $('dl-sums').href = R.local ? '/download/sums' : R.sums.url;
+  const hero = $('hero-dl');
+  if (os === 'windows' && R.windows) { hero.href = $('dl-windows').href; hero.textContent = 'Download for Windows'; }
+  else if (os === 'linux' && R.linux) { hero.href = $('dl-linux').href; hero.textContent = 'Download for Linux'; }
+}
+if (os === 'linux') { const l = document.querySelector('[data-os=linux]'); l.parentNode.prepend(l); }
+loadRelease().then(showRelease).catch(() => {
+  $('dl-version').textContent = 'Free for personal use. Get the latest beta from the GitHub releases page.';
+  ['dl-windows', 'dl-linux', 'dl-sums'].forEach(id => $(id).href = RELEASES);
+});
+
+$('copy-aur').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText($('aur').textContent); e.target.textContent = 'Copied'; }
+  catch (err) { const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents($('aur')); sel.removeAllRanges(); sel.addRange(rg); e.target.textContent = 'Press Ctrl+C'; }
+  setTimeout(() => e.target.textContent = 'Copy', 2000);
+});
+
+/* ---------- quote form ---------- */
+const form = $('quote-form'), status = $('q-status'), send = $('q-send');
+const opened = Date.now();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function fail(msg, field) {
+  status.className = 'status err'; status.textContent = msg;
+  if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+}
+form.addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(form);
+  const data = Object.fromEntries([...f.entries()].filter(([k]) => k !== 'needs'));
+  data.needs = f.getAll('needs');
+  data.t = Date.now() - opened;
+  if (!data.name.trim()) return fail('Enter your name.', $('q-name'));
+  if (!data.company.trim()) return fail('Enter your company name.', $('q-company'));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) return fail('Enter a valid email address so we can reply.', $('q-email'));
+  if (!data.size) return fail('Choose your team size.', $('q-size'));
+  send.setAttribute('aria-disabled', 'true'); send.textContent = 'Sending…';
+  status.className = 'status'; status.textContent = '';
+  try {
+    const r = await fetch('/api/quote', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(data)});
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok || !out.ok) throw new Error(out.error || 'The quote request could not be sent.');
+    $('quote-area').innerHTML = `<div class="sent" tabindex="-1" id="sent"><h3>Quote request sent</h3><p>Thanks, ${esc(data.name.trim().split(' ')[0])}. We'll reply to ${esc(data.email.trim())} with a quote, usually within two working days.</p></div>`;
+    $('sent').focus();
+  } catch (err) {
+    fail((err.message || 'The quote request could not be sent.') + ' Try again in a minute, or open an issue on GitHub.');
+    send.removeAttribute('aria-disabled'); send.textContent = 'Request a quote';
+  }
+});
+}
+</script>
+</body>
+</html>

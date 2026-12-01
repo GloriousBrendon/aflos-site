@@ -28,13 +28,19 @@
 		"QuoteLimiter": { "type": "durable-object", "storage": "sqlite" }
 	},
 
+	// Quote emails go out through Cloudflare Email Service, only ever from noreply@.
+	"send_email": [
+		{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@aflos.chat"] }
+	],
+
 	"vars": {
-		"QUOTE_TO": "quotes@aflos.chat",
 		"MAIL_FROM": "Aflos <noreply@aflos.chat>",
-		"SEND_CONFIRMATION": "true",
 		"GITHUB_REPO": "GloriousBrendon/Aflos",
 		"INCLUDE_PRERELEASES": "true"
 	}
-	// Secrets, set with `wrangler secret put`: BREVO_API_KEY (required for the
-	// quote form), GITHUB_TOKEN (optional).
+	// Secrets, set with `wrangler secret put`:
+	//   QUOTE_TO      where quotes go: a verified Email Routing destination address
+	//                 (required on the Workers Free plan). A secret, not a var, because
+	//                 this repo is public and the address is a personal inbox.
+	//   GITHUB_TOKEN  optional, read-only access to public repositories.
 }

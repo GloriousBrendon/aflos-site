@@ -1,6 +1,6 @@
 // Pure helpers for the quote form, kept free of Workers APIs so `node --test` can check them.
 
-// Brevo can read {{ }} and {% %} in an email as template code. Put a space between the
+// Mail services can read {{ }} and {% %} in an email as template code. Put a space between the
 // two characters of each pair, repeating until none are left ("{{{" would otherwise
 // leave a fresh "{{" behind after one pass).
 const PAIR = /\{\{|\}\}|\{%|%\}/;

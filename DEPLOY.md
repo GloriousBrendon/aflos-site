@@ -5,7 +5,7 @@ The site is one Cloudflare Worker, `aflos-site`, on the Workers free plan:
 - `public/` is served as static assets. `public/_headers` adds the security headers.
 - `src/index.js` runs only for `/api/*`, `/download/*` and `/healthz`.
 - The quote rate limit is a SQLite-backed Durable Object, `QuoteLimiter`, with one object per visitor IP.
-- Mail goes through Brevo's transactional email API.
+- Quote emails go through Cloudflare Email Service, using the `send_email` binding `EMAIL`. It may only send from `noreply@aflos.chat`.
 
 Settings are in `wrangler.jsonc` (`vars`). Secrets live only in Cloudflare and are never in git.
 
@@ -19,11 +19,12 @@ npx wrangler dev          # http://localhost:8787
 Local secrets go in `.dev.vars` next to `wrangler.jsonc`. Git ignores this file.
 
 ```
-BREVO_API_KEY=...
-# BREVO_API_URL=http://127.0.0.1:2526/v3/smtp/email   # point the quote form at a mock instead of Brevo
+QUOTE_TO=you@example.com
 ```
 
-Without `BREVO_API_KEY`, `/healthz` says `"mailConfigured": false` and the form answers "The quote form isn't set up yet".
+Locally, the `EMAIL` binding is simulated: wrangler logs each email and writes its text to `.wrangler/tmp/email/`, and nothing is sent. To send real email from `wrangler dev`, set `"remote": true` on the binding.
+
+Without `QUOTE_TO`, `/healthz` says `"mailConfigured": false` and the form answers "The quote form isn't set up yet".
 
 ## First deploy
 
@@ -32,7 +33,7 @@ The aflos.chat zone must be **active** on Cloudflare before the custom domains c
 1. Log in: `npx wrangler login`. This opens a browser to authorise wrangler on your Cloudflare account.
 2. Set the secrets. Wrangler asks for each value, so nothing ends up in your shell history.
    ```sh
-   npx wrangler secret put BREVO_API_KEY
+   npx wrangler secret put QUOTE_TO        # your verified Email Routing destination address
    npx wrangler secret put GITHUB_TOKEN    # optional, read-only public repo access
    ```
    If the Worker doesn't exist yet, `secret put` offers to create it. Answer yes.
@@ -53,21 +54,32 @@ The aflos.chat zone must be **active** on Cloudflare before the custom domains c
 
 `workers_dev` is `false`, so there's no `*.workers.dev` copy of the site. The Cache API only works on custom domains anyway.
 
-## Mail DNS (aflos.chat)
+## Mail (aflos.chat)
 
-| What | Type | Name | Content | Proxy |
-|---|---|---|---|---|
-| Email Routing | MX ×3, added by Cloudflare | `@` | `route1/2/3.mx.cloudflare.net` | n/a |
-| SPF (exactly one record) | TXT | `@` | `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all` | n/a |
-| Brevo verification | TXT | `@` | `brevo-code:…`, copied from Brevo | n/a |
-| Brevo DKIM | CNAME or TXT, as Brevo shows them | e.g. `brevo1._domainkey`, `brevo2._domainkey` | copied from Brevo | **DNS only** |
-| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; adkim=r; aspf=r` | n/a |
+Quotes are sent by Cloudflare Email Service and received by Email Routing. Both live in the Cloudflare dashboard under **Email Service**.
 
-- In **Email Routing**, route `quotes@aflos.chat` to your own inbox and verify that inbox.
-- When you turn Email Routing on, Cloudflare adds its own SPF record. Edit that record into the combined one above; don't add a second.
-- In Brevo, add and authenticate aflos.chat under Senders & Domains, then add `noreply@aflos.chat` as a sender.
-- Both emails are sent as plain text with `contactPixelTrackingConsent: false`, so there's nowhere for an open pixel. If Brevo has open or click tracking switched on for transactional email, turn it off as well.
-- Once DKIM passes in a received email's headers, change DMARC to `p=quarantine`.
+1. **Email Routing** (receiving): route `quotes@aflos.chat` to your inbox, and verify that inbox as a destination address.
+2. **Email Sending**: onboard aflos.chat as a sending domain. Cloudflare adds and locks these records on the `cf-bounce` subdomain:
+
+| Type | Name | Content |
+|---|---|---|
+| MX ×3 | `cf-bounce` | `route1/2/3.mx.cloudflare.net` |
+| TXT (SPF) | `cf-bounce` | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+| TXT (DKIM) | `cf-bounce._domainkey` | the public key Cloudflare generates |
+
+3. **Recipient:** on the Workers Free plan, Email Service only sends to verified destination addresses. `QUOTE_TO` (a secret) must be one of them, such as the inbox from step 1. Those sends are free and don't count towards any daily limit.
+
+On the bare domain:
+
+| What | Type | Name | Content |
+|---|---|---|---|
+| Email Routing | MX ×3 | `@` | `route1/2/3.mx.cloudflare.net`, managed by Email Routing |
+| SPF | TXT | `@` | `v=spf1 include:_spf.mx.cloudflare.net ~all`, managed by Email Routing; leave it alone |
+| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; adkim=r; aspf=r` |
+
+- If there's no DMARC record when you onboard sending, Cloudflare adds `p=reject`. If one already exists, Cloudflare leaves it alone.
+- DKIM is signed as aflos.chat (selector `cf-bounce`), so DMARC passes on DKIM. With relaxed alignment, SPF on `cf-bounce.aflos.chat` aligns too.
+- Once DKIM has passed for a week, change DMARC to `p=quarantine`.
 
 ## Update
 

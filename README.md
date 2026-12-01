@@ -15,11 +15,11 @@ DEPLOY.md        how to run it locally, deploy, and read the logs
 ```sh
 npm install
 npx wrangler dev                              # http://localhost:8787
-curl localhost:8787/healthz                   # {"ok":true,"mailConfigured":true} once QUOTE_TO is set
+curl localhost:8787/healthz                   # {"ok":true,"mailConfigured":true} once the SMTP secrets and QUOTE_TO are set
 npm test                                      # unit tests for the form helpers (src/form.js)
 ```
 
-For the quote form locally, put `QUOTE_TO=...` in a `.dev.vars` file (git ignores it). `wrangler dev` simulates the email binding: it logs each email and writes the text to `.wrangler/tmp/email/` instead of sending it. Deploying and secrets are in [DEPLOY.md](DEPLOY.md).
+For the quote form locally, put the SMTP secrets and `QUOTE_TO` in a `.dev.vars` file (git ignores it). DEPLOY.md shows how to point it at a local fake SMTP server instead of Zoho.
 
 Only `/api/*`, `/download/*` and `/healthz` run Worker code. Everything else is a static file, which costs no Worker requests.
 
@@ -35,10 +35,12 @@ In `wrangler.jsonc` under `vars`:
 
 Secrets, set with `npx wrangler secret put <NAME>`:
 
-- `QUOTE_TO`: where quote requests go. On the Workers Free plan this must be a verified Email Routing destination address. It's a secret rather than a var because this repo is public and the address is a personal inbox.
+- `SMTP_USER`: the Zoho mailbox that logs in (`strange@aflos.chat`)
+- `SMTP_PASS`: a Zoho app password for that mailbox
+- `QUOTE_TO`: where quote requests go (`quotes@aflos.chat`)
 - `GITHUB_TOKEN` (optional): read-only access to public repositories.
 
-The `EMAIL` binding (`send_email` in `wrangler.jsonc`) sends through Cloudflare Email Service and may only send from `noreply@aflos.chat`.
+`SMTP_HOST` (`smtppro.zoho.com`) and `SMTP_PORT` (`465`) are vars in `wrangler.jsonc`.
 
 ## Downloads
 
@@ -59,7 +61,7 @@ The page also detects the visitor's OS, so the main button says "Download for Wi
 
 ## Quote form
 
-`POST /api/quote` emails the request to `QUOTE_TO` through Cloudflare Email Service (the `EMAIL` binding), from `Aflos <noreply@aflos.chat>` with Reply-To set to the customer, so you just hit reply. The customer gets no email; the page tells them the request was sent.
+`POST /api/quote` emails the request to `QUOTE_TO` over SMTP to Zoho Mail (implicit TLS on port 465, through a Workers TCP socket, using [worker-mailer](https://github.com/zou-yu/worker-mailer)). It's from `Aflos <noreply@aflos.chat>` with Reply-To set to the customer, so you just hit reply. The customer gets no email; the page tells them the request was sent.
 
 The email is plain text. The visitor's IP isn't in it. Template syntax (`{{ }}`, `{% %}`) in anything the visitor typed is broken up with a space first.
 
@@ -69,7 +71,7 @@ Spam protection, with no captcha and nothing third-party:
 - 5 requests per IP per hour, counted in one Durable Object per IP, so the limit holds across all Cloudflare locations
 - 20 KB body limit, allow-listed dropdown and checkbox values, newlines stripped from header fields
 
-aflos.chat has to be onboarded as an Email Service sending domain. DEPLOY.md has the steps and records.
+Mail for aflos.chat is hosted by Zoho. DEPLOY.md has the DNS records.
 
 ## Things to change
 

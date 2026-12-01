@@ -5,7 +5,7 @@ The site is one Cloudflare Worker, `aflos-site`, on the Workers free plan:
 - `public/` is served as static assets. `public/_headers` adds the security headers.
 - `src/index.js` runs only for `/api/*`, `/download/*` and `/healthz`.
 - The quote rate limit is a SQLite-backed Durable Object, `QuoteLimiter`, with one object per visitor IP.
-- Quote emails go through Cloudflare Email Service, using the `send_email` binding `EMAIL`. It may only send from `noreply@aflos.chat`.
+- Quote emails go over SMTP to Zoho Mail (`smtppro.zoho.com:465`, implicit TLS) through a Workers TCP socket, using `worker-mailer`.
 
 Settings are in `wrangler.jsonc` (`vars`). Secrets live only in Cloudflare and are never in git.
 
@@ -19,12 +19,21 @@ npx wrangler dev          # http://localhost:8787
 Local secrets go in `.dev.vars` next to `wrangler.jsonc`. Git ignores this file.
 
 ```
-QUOTE_TO=you@example.com
+SMTP_USER=strange@aflos.chat
+SMTP_PASS=...
+QUOTE_TO=quotes@aflos.chat
 ```
 
-Locally, the `EMAIL` binding is simulated: wrangler logs each email and writes its text to `.wrangler/tmp/email/`, and nothing is sent. To send real email from `wrangler dev`, set `"remote": true` on the binding.
+To test without sending real mail, run a local fake SMTP server on 127.0.0.1:2525 (plain TCP, accepts any login) and add these lines. `SMTP_SECURE=false` turns off TLS and exists only for this case:
 
-Without `QUOTE_TO`, `/healthz` says `"mailConfigured": false` and the form answers "The quote form isn't set up yet".
+```
+SMTP_HOST=127.0.0.1
+SMTP_PORT=2525
+SMTP_SECURE=false
+```
+
+
+Without the SMTP secrets or `QUOTE_TO`, `/healthz` says `"mailConfigured": false` and the form answers "The quote form isn't set up yet".
 
 ## First deploy
 
@@ -33,7 +42,9 @@ The aflos.chat zone must be **active** on Cloudflare before the custom domains c
 1. Log in: `npx wrangler login`. This opens a browser to authorise wrangler on your Cloudflare account.
 2. Set the secrets. Wrangler asks for each value, so nothing ends up in your shell history.
    ```sh
-   npx wrangler secret put QUOTE_TO        # your verified Email Routing destination address
+   npx wrangler secret put SMTP_USER       # strange@aflos.chat
+   npx wrangler secret put SMTP_PASS       # a Zoho app password
+   npx wrangler secret put QUOTE_TO        # quotes@aflos.chat
    npx wrangler secret put GITHUB_TOKEN    # optional, read-only public repo access
    ```
    If the Worker doesn't exist yet, `secret put` offers to create it. Answer yes.
@@ -56,29 +67,21 @@ The aflos.chat zone must be **active** on Cloudflare before the custom domains c
 
 ## Mail (aflos.chat)
 
-Quotes are sent by Cloudflare Email Service and received by Email Routing. Both live in the Cloudflare dashboard under **Email Service**.
+Mail for aflos.chat is hosted by Zoho Mail. The mailbox `strange@aflos.chat` has the aliases `quotes@` and `noreply@`. The Worker logs in to Zoho's SMTP server as `SMTP_USER` with an app password, and sends from the `noreply@` alias.
 
-1. **Email Routing** (receiving): route `quotes@aflos.chat` to your inbox, and verify that inbox as a destination address.
-2. **Email Sending**: onboard aflos.chat as a sending domain. Cloudflare adds and locks these records on the `cf-bounce` subdomain:
-
-| Type | Name | Content |
-|---|---|---|
-| MX ×3 | `cf-bounce` | `route1/2/3.mx.cloudflare.net` |
-| TXT (SPF) | `cf-bounce` | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
-| TXT (DKIM) | `cf-bounce._domainkey` | the public key Cloudflare generates |
-
-3. **Recipient:** on the Workers Free plan, Email Service only sends to verified destination addresses. `QUOTE_TO` (a secret) must be one of them, such as the inbox from step 1. Those sends are free and don't count towards any daily limit.
-
-On the bare domain:
+DNS (Zoho's US data centre, which `smtppro.zoho.com` belongs to):
 
 | What | Type | Name | Content |
 |---|---|---|---|
-| Email Routing | MX ×3 | `@` | `route1/2/3.mx.cloudflare.net`, managed by Email Routing |
-| SPF | TXT | `@` | `v=spf1 include:_spf.mx.cloudflare.net ~all`, managed by Email Routing; leave it alone |
+| MX | MX 10 | `@` | `mx.zoho.com` |
+| MX | MX 20 | `@` | `mx2.zoho.com` |
+| MX | MX 50 | `@` | `mx3.zoho.com` |
+| SPF (the only `v=spf1` record) | TXT | `@` | `v=spf1 include:zohomail.com ~all` |
+| Zoho verification | TXT | `@` | `zoho-verification=…`, from Zoho |
+| DKIM | TXT | `<selector>._domainkey` | the key Zoho generates under Mail Admin → Domains → aflos.chat → DKIM |
 | DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; adkim=r; aspf=r` |
 
-- If there's no DMARC record when you onboard sending, Cloudflare adds `p=reject`. If one already exists, Cloudflare leaves it alone.
-- DKIM is signed as aflos.chat (selector `cf-bounce`), so DMARC passes on DKIM. With relaxed alignment, SPF on `cf-bounce.aflos.chat` aligns too.
+- Once DKIM is verified in Zoho, outgoing mail is signed as aflos.chat, so DMARC passes on DKIM. SPF also aligns, because the envelope sender is `noreply@aflos.chat`.
 - Once DKIM has passed for a week, change DMARC to `p=quarantine`.
 
 ## Update

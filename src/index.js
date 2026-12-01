@@ -2,6 +2,7 @@
 // Static files in public/ are served by Workers static assets; this code only
 // runs for /api/*, /download/* and /healthz (see run_worker_first in wrangler.jsonc).
 import { DurableObject } from 'cloudflare:workers';
+import { WorkerMailer } from 'worker-mailer';
 import { untemplate, tooFast } from './form.js';
 
 const HOUR = 60 * 60_000;
@@ -70,16 +71,16 @@ export class QuoteLimiter extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
-// ---------- mail (Cloudflare Email Service, send_email binding EMAIL) ----------
-// "Name <a@b>" -> { name, email }; a bare address stays a string (the binding wants both fields or a string).
-const address = s => { const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(s || ''); return m && m[1] ? { name: m[1], email: m[2] } : String(m ? m[2] : s).trim(); };
+// ---------- mail (SMTP to Zoho over a Workers TCP socket, implicit TLS on 465) ----------
+// "Name <a@b>" -> { name, email }; a bare address -> { email }.
+const address = s => { const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(s || ''); return m ? { name: m[1] || undefined, email: m[2] } : { email: String(s).trim() }; };
 
 // ---------- quote ----------
 const SIZES = ['Under 5', '5 to 15', '16 to 50', '51 to 200', 'Over 200'];
 const SITES = ['1', '2 to 5', 'More than 5', "We're fully remote"];
 const NEEDS = ['LAN mode for outages', 'Hosted seed and relay', 'Self-hosted seed and relay', 'On-site archive box', 'Commercial licence', 'Pilot programme'];
 
-const mailConfigured = env => !!(env.EMAIL && env.MAIL_FROM && env.QUOTE_TO);
+const mailConfigured = env => !!(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.MAIL_FROM && env.QUOTE_TO);
 
 async function handleQuote(request, env) {
   if (!String(request.headers.get('content-type') || '').includes('application/json')) return json(415, { ok: false, error: 'Send the form as JSON.' });
@@ -115,11 +116,21 @@ async function handleQuote(request, env) {
   const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + `\n\nMessage:\n${q.message || '—'}\n\n-- \nSent from the Aflos website at ${new Date().toISOString()}`;
 
   try {
-    // Plain text only. On the Workers Free plan QUOTE_TO must be a verified destination address.
-    await env.EMAIL.send({
+    // Plain text only. One connection per quote, closed after sending.
+    await WorkerMailer.send({
+      host: env.SMTP_HOST,
+      port: Number(env.SMTP_PORT || 465),
+      secure: env.SMTP_SECURE !== 'false', // implicit TLS; 'false' only for the local fake server
+      startTls: false,
+      credentials: { username: env.SMTP_USER, password: env.SMTP_PASS },
+      authType: ['plain', 'login'],
+      socketTimeoutMs: 15_000,
+      responseTimeoutMs: 15_000,
+    }, {
       from: address(env.MAIL_FROM),
-      to: env.QUOTE_TO,
-      replyTo: { name: q.name, email: q.email },
+      to: { email: env.QUOTE_TO },
+      // The library writes "name" <email> and only encodes non-ASCII, so keep quotes and backslashes out of the name.
+      reply: { name: q.name.replace(/["\\]/g, ''), email: q.email },
       subject: `Aflos Business quote: ${q.company} (${q.size})`,
       text,
     });

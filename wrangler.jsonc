@@ -28,19 +28,17 @@
 		"QuoteLimiter": { "type": "durable-object", "storage": "sqlite" }
 	},
 
-	// Quote emails go out through Cloudflare Email Service, only ever from noreply@.
-	"send_email": [
-		{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@aflos.chat"] }
-	],
-
+	// Quote emails go out over SMTP to Zoho Mail (implicit TLS on 465) through a Workers TCP socket.
 	"vars": {
 		"MAIL_FROM": "Aflos <noreply@aflos.chat>",
+		"SMTP_HOST": "smtppro.zoho.com",
+		"SMTP_PORT": "465",
 		"GITHUB_REPO": "GloriousBrendon/Aflos",
 		"INCLUDE_PRERELEASES": "true"
 	}
 	// Secrets, set with `wrangler secret put`:
-	//   QUOTE_TO      where quotes go: a verified Email Routing destination address
-	//                 (required on the Workers Free plan). A secret, not a var, because
-	//                 this repo is public and the address is a personal inbox.
+	//   SMTP_USER     the Zoho mailbox that logs in (strange@aflos.chat)
+	//   SMTP_PASS     a Zoho app password for that mailbox
+	//   QUOTE_TO      where quotes go (quotes@aflos.chat)
 	//   GITHUB_TOKEN  optional, read-only access to public repositories.
 }

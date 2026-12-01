@@ -5,7 +5,13 @@
   "type": "module",
   "description": "Aflos website: static site, release downloads and the business quote mailer",
   "license": "AGPL-3.0-or-later",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "nodemailer": "^6.9.16" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.2"
+  }
 }

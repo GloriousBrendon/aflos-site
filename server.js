@@ -23,7 +23,10 @@ const transport = missing.length ? null : nodemailer.createTransport({
   secure: env.SMTP_SECURE === 'true' || Number(env.SMTP_PORT) === 465,
   auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
 });
-if (transport) transport.verify().then(() => console.log('[mail] SMTP ready'), e => console.error('[mail] SMTP check failed:', e.message));
+let mailReady = false; // set by the login check below; reported as "mail" on /healthz
+if (transport) transport.verify().then(
+  () => { mailReady = true; console.log('[mail] SMTP ready'); },
+  e => { mailReady = false; console.error('[mail] SMTP check failed:', e.message); });
 
 // ---------- helpers ----------
 const MIME = {
@@ -149,16 +152,17 @@ async function handleQuote(req, res) {
 // ---------- static ----------
 async function serveStatic(req, res, path) {
   if (path.endsWith('/')) path += 'index.html';
-  const file = normalize(join(ROOT, decodeURIComponent(path)));
-  if (!file.startsWith(ROOT)) return send(res, 403, 'Forbidden');
   try {
+    const file = normalize(join(ROOT, decodeURIComponent(path)));
+    if (!file.startsWith(ROOT)) return send(res, 403, 'Forbidden');
     const s = await stat(file);
     if (!s.isFile()) throw new Error();
     const ext = extname(file);
     const cacheCtl = ext === '.html' ? 'no-cache' : /\.(woff2|png|ico|svg)$/.test(ext) ? 'public, max-age=604800' : 'public, max-age=3600';
     const body = req.method === 'HEAD' ? null : await readFile(file);
     return send(res, 200, body, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cacheCtl, 'Content-Length': s.size });
-  } catch {
+  } catch (e) {
+    if (e instanceof URIError) return send(res, 400, 'Bad request', { 'Content-Type': 'text/plain; charset=utf-8' });
     return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   }
 }
@@ -168,8 +172,8 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
-    if (p === '/healthz') return json(res, 200, { ok: true, mail: !!transport });
-    if (p === '/api/quote') return req.method === 'POST' ? handleQuote(req, res) : json(res, 405, { ok: false });
+    if (p === '/healthz') return json(res, 200, { ok: true, mail: mailReady, mailConfigured: !!transport });
+    if (p === '/api/quote') return req.method === 'POST' ? await handleQuote(req, res) : json(res, 405, { ok: false });
     if (p === '/api/release') {
       try { return send(res, 200, JSON.stringify(await latestRelease()), { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' }); }
       catch (e) { console.error('[release]', e.message); return json(res, 502, { ok: false }); }
@@ -180,7 +184,7 @@ http.createServer(async (req, res) => {
       return send(res, 302, '', { Location: `https://github.com/${REPO}/releases` });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-    return serveStatic(req, res, p);
+    return await serveStatic(req, res, p);
   } catch (e) {
     console.error(e);
     if (!res.headersSent) send(res, 500, 'Server error');

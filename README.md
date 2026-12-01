@@ -15,7 +15,7 @@ compose.yml    runs it on 127.0.0.1:8080 for your reverse proxy or Cloudflare Tu
 ```sh
 cp .env.example .env     # fill in SMTP and QUOTE_TO
 docker compose up -d --build
-curl localhost:8080/healthz   # {"ok":true,"mail":true} when SMTP logged in
+curl localhost:8080/healthz   # "mail": true once the SMTP login check passed; "mailConfigured": true when SMTP settings exist
 ```
 
 Without Docker: `npm install && node --env-file=.env server.js`.

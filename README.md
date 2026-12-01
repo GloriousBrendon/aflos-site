@@ -53,7 +53,6 @@ Any SMTP account works. For mail from your own domain, use your domain's mailbox
 
 - The reply time promised after sending ("usually within two working days") is in `public/index.html` and `server.js`.
 - "Pilots planned for early 2027" in the Business section.
-- `og:image` is relative. Make it an absolute URL once you have a domain, so link previews show it.
 
 ## Privacy
 
